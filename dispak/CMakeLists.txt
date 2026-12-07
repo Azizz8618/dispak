@@ -89,6 +89,12 @@ endif()
 install(TARGETS dispak DESTINATION bin)
 
 #
+# 'ov2page' converts expanded overlay streams to page-padded overlay binaries.
+#
+add_executable(ov2page ov2page.c)
+install(TARGETS ov2page DESTINATION bin)
+
+#
 # 'make 2099' builds image of disk 2099.
 #
 add_custom_target(2099 ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/2099)

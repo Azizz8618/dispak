@@ -87,3 +87,11 @@ add_test(NAME overlay-mount
         $<TARGET_FILE:overlay-mount-test>
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests
 )
+
+# ov2page converter: padded + marked page-padded output, remountable.
+add_test(NAME overlay-convert
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/overlay-convert.py
+        $<TARGET_FILE:ov2page>
+        $<TARGET_FILE:overlay-mount-test>
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests
+)
