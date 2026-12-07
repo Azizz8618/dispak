@@ -105,6 +105,7 @@ enum {
 	OPT_DECODE_OUTPUT,
 	OPT_PUNCH_BINARY,
 	OPT_PUNCH_UNICODE,
+	OPT_PUNCH_OBJECT,
 	OPT_BOOTSTRAP,
 	OPT_TRACE_E64,
 	OPT_PATH,
@@ -137,6 +138,7 @@ static struct option longopts[] = {
 	{ "punch",		1,	0,	'c'		},
 	{ "punch-binary",	0,	0,	OPT_PUNCH_BINARY },
 	{ "punch-unicode",	0,	0,	OPT_PUNCH_UNICODE },
+	{ "punch-object",	0,	0,	OPT_PUNCH_OBJECT },
 	{ "bootstrap",		0,	0,	OPT_BOOTSTRAP	},
 	{ "path",		1,	0,	OPT_PATH	},
 	{ "input-encoding",	1,	0,	OPT_INPUT_ENCODING },
@@ -177,6 +179,7 @@ usage ()
 	fprintf (stderr, _("  --output-cyrillic      use Cyrillic letters for output (default)\n"));
 	fprintf (stderr, _("  -c file, --punch=file  punch to file\n"));
 	fprintf (stderr, _("  --punch-binary         punch in binary format (default dots and holes)\n"));
+	fprintf (stderr, _("  --punch-object         punch object modules: stdarray.out and cosy.out\n"));
 	fprintf (stderr, _("  --input-encoding=code  set encoding for input files: utf8 koi8 cp1251 cp866\n"));
 	fprintf (stderr, _("  --bootstrap            used to generate contents of the system disk\n"));
 	fprintf (stderr, _("  --no-insn-check        all words but at addr 0 are treated as insns\n"));
@@ -297,6 +300,11 @@ main(int argc, char **argv)
 		case OPT_PUNCH_UNICODE:	/* punch in unicode format (Braille) */
 			punch_unicode = 1;
                         punch_binary = 0;
+			break;
+		case OPT_PUNCH_OBJECT:	/* punch object modules */
+			punch_object = 1;
+			punch_binary = 0;
+			punch_unicode = 0;
 			break;
 		case OPT_BOOTSTRAP:	/* no supervisor, for bootstrapping 2009 */
 			bootstrap = 1;

@@ -64,6 +64,7 @@ add_executable(dispak
     dpout.c
     arfa.c
     encoding.c
+    punch-object.c
     getopt.c
     "${DEBUG_C}"
     plotter.cpp

@@ -346,6 +346,7 @@ EXTERN char             *lineptr;
 EXTERN char             *punchfile;     /* card puncher file */
 EXTERN uchar            punch_binary;   /* punch in binary format */
 EXTERN uchar            punch_unicode;  /* punch in unicode format */
+EXTERN uchar            punch_object;   /* punch object modules (array/COSY) */
 EXTERN char             *ifile;         /* source code  */
 EXTERN jmp_buf          top;
 EXTERN ddisk_t          disks[NDISKS];  /* disks & drums        */

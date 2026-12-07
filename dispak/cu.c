@@ -19,6 +19,8 @@
 #include "optab.h"
 #include "encoding.h"
 
+uchar punch_object;	/* punch object modules (standard array / COSY) */
+
 /* Отладочная трасса этапа 1 проекта ГЛИССАДА-6: дампы Э70/Э50/Э62
  * и окна МОНА-80 в stderr.  Включается переменной BESM6_DD_DEBUG. */
 static int

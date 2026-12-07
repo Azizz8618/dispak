@@ -26,6 +26,7 @@
 #include "gost10859.h"
 #include "encoding.h"
 #include "plotter_bridge.h"
+#include "punch-object.h"
 
 #define SMALL_DISKS()   (getenv("BESM6_SMALL_DISKS") || disk_emulate_725)
 
@@ -4276,6 +4277,19 @@ int punch(ushort a1, ushort a2)
         int bytecnt = 0, max;
         if (!punchfile)
                 return E_SUCCESS;
+        sp = core[a1].w_b;
+        max = (a2 - a1 + 1) * 6;
+
+        /* Object modules go to stdarray.out / cosy.out, as in Dubna. */
+        if (punch_object) {
+                while (max >= 144) {
+                        punch_object_card(sp);
+                        sp += 144;
+                        max -= 144;
+                }
+                return E_SUCCESS;
+        }
+
         if (!fd) {
                 if (!(fd = fopen(punchfile, "w"))) {
                         perror(punchfile);
@@ -4284,8 +4298,6 @@ int punch(ushort a1, ushort a2)
                 }
                 /* fputs("P4 80 N\n", fd); */
         }
-        sp = core[a1].w_b;
-        max = (a2 - a1 + 1) * 6;
         if (punch_unicode) {
             while (bytecnt < max) {
                 punch_braille(fd, sp, max-bytecnt);

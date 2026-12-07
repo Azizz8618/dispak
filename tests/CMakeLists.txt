@@ -55,3 +55,20 @@ add_test(NAME stat COMMAND Python3::Interpreter ../run-test.py WORKING_DIRECTORY
 add_test(NAME whatis-4001 COMMAND Python3::Interpreter ../run-test.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/whatis-4001)
 add_test(NAME whetstone COMMAND Python3::Interpreter ../run-test.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/whetstone)
 add_test(NAME e64-repeat-symbol COMMAND Python3::Interpreter ../run-test.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/e64-repeat-symbol)
+
+# Object puncher: byte-exact check against the Dubna etalon.
+add_executable(punch-object-test
+    ${CMAKE_SOURCE_DIR}/tests/punch-object.c
+    ${CMAKE_SOURCE_DIR}/dispak/punch-object.c
+    ${CMAKE_SOURCE_DIR}/dispak/encoding.c
+)
+target_include_directories(punch-object-test PRIVATE
+    ${CMAKE_SOURCE_DIR}/dispak
+    ${CMAKE_BINARY_DIR}/dispak
+)
+add_test(NAME punch-object
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/punch-object.py
+        $<TARGET_FILE:punch-object-test>
+        ${CMAKE_SOURCE_DIR}/tests/punch-object/expect_stdarray.txt
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/punch-object
+)

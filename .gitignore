@@ -11,3 +11,6 @@ tests/*/2196
 tests/*/2296
 !tests/disks/2196
 !tests/disks/2296
+tests/punch-object/card.bin
+tests/punch-object/stdarray.out
+tests/punch-object/cosy.out
