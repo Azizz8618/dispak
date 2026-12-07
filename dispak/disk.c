@@ -729,3 +729,188 @@ disk_formcodei(char *buf)
 		buf[i] = ((i / 6) & 1) ? 0xAA : 0x55;
 	return DISK_IO_OK;
 }
+
+/*
+ * Dubna-style static overlay binary (see besm6-new/dubna machine.cpp,
+ * Machine::is_overlay): padded 1024-word pages, marker word "OVERLA"
+ * at word 0o1762, base address 0770, optional shebang prefix.
+ */
+#define OVERLAY_PAGE_NWORDS     1024
+#define OVERLAY_PAGE_NBYTES     (OVERLAY_PAGE_NWORDS * 6)
+#define OVERLAY_MARKER_WORD     01762
+#define OVERLAY_MARKER          "OVERLA"
+#define OVERLAY_BASE_ADDRESS    0770	/* octal */
+
+/* Check for overlay format.  On success return 1 and set *offset_ptr. */
+int
+overlay_probe(const char *filename, unsigned *offset_ptr)
+{
+        FILE *f;
+        unsigned char head[512];
+        size_t head_len;
+        unsigned file_offset = 0;
+        long nbytes;
+
+        f = fopen(filename, "rb");
+        if (!f)
+                return 0;
+        head_len = fread(head, 1, sizeof(head), f);
+        if (head_len < sizeof(OVERLAY_MARKER) - 1) {
+                fclose(f);
+                return 0;
+        }
+
+        /* Shebang line at start: actual overlay follows the newline. */
+        if (head[0] == '#' && head[1] == '!') {
+                unsigned i;
+                for (i = 0; i < head_len && head[i] != '\n'; ++i)
+                        ;
+                if (i >= head_len) {
+                        fclose(f);
+                        return 0;
+                }
+                file_offset = i + 1;
+        }
+
+        /* File size must be a whole number of pages. */
+        if (fseek(f, 0, SEEK_END) != 0 ||
+            (nbytes = ftell(f)) < 0 ||
+            (unsigned long)(nbytes - (long)file_offset) < 2 * OVERLAY_PAGE_NBYTES ||
+            ((unsigned long)(nbytes - (long)file_offset) % OVERLAY_PAGE_NBYTES) != 0) {
+                fclose(f);
+                return 0;
+        }
+
+        /* Marker word at fixed offset. */
+        {
+                char word[sizeof(OVERLAY_MARKER) - 1];
+                if (fseek(f, (long)file_offset + OVERLAY_MARKER_WORD * 6, SEEK_SET) != 0 ||
+                    fread(word, 1, sizeof(word), f) != sizeof(word) ||
+                    memcmp(word, OVERLAY_MARKER, sizeof(word)) != 0) {
+                        fclose(f);
+                        return 0;
+                }
+        }
+
+        /* Base address of the binary. */
+        {
+                unsigned char word[6];
+                unsigned address;
+                if (fseek(f, (long)file_offset + 6, SEEK_SET) != 0 ||
+                    fread(word, 1, sizeof(word), f) != sizeof(word)) {
+                        fclose(f);
+                        return 0;
+                }
+                address = (word[5] & 0xFF) | ((word[4] << 8) & 077400);
+                if (address != OVERLAY_BASE_ADDRESS) {
+                        fclose(f);
+                        return 0;
+                }
+        }
+
+        fclose(f);
+        if (offset_ptr)
+                *offset_ptr = file_offset;
+        return 1;
+}
+
+/* Convert one page of 1024 big-endian 48-bit words to a disk zone. */
+static void
+overlay_write_zone(int fd, const unsigned char *page, int with_data)
+{
+        zone_t zone;
+        int i;
+
+        memset(&zone, 0, sizeof(zone));
+        if (with_data) {
+                for (i = 0; i < OVERLAY_PAGE_NWORDS; ++i) {
+                        const unsigned char *w = page + i * 6;
+                        uint64_t v = ((uint64_t) w[0] << 40) |
+                                     ((uint64_t) w[1] << 32) |
+                                     ((uint64_t) w[2] << 24) |
+                                     ((uint64_t) w[3] << 16) |
+                                     ((uint64_t) w[4] << 8) |
+                                     (uint64_t) w[5];
+                        zone.z_data[i] = v | (1ULL << 48);
+                }
+        }
+        if (write(fd, &zone, sizeof(zone)) != sizeof(zone)) {
+                perror("overlay_write_zone");
+        }
+}
+
+/*
+ * Mount a static overlay binary as read-only disk.  Returns NULL on error.
+ */
+void *
+disk_mount_overlay(u_int diskno, const char *filename)
+{
+        unsigned file_offset = 0;
+        FILE *f = NULL;
+        unsigned char *image = NULL, *page;
+        long image_len, npages, p;
+        int fd = -1;
+        char tmpname[] = "/tmp/dispak-overlay-XXXXXX";
+        disk_t *d = NULL;
+
+        if (!overlay_probe(filename, &file_offset))
+                return NULL;
+
+        f = fopen(filename, "rb");
+        if (!f)
+                return NULL;
+        if (fseek(f, 0, SEEK_END) != 0)
+                goto out;
+        image_len = ftell(f);
+        if (image_len < 0)
+                goto out;
+        image = malloc((size_t)(image_len - file_offset));
+        if (!image)
+                goto out;
+        if (fseek(f, (long)file_offset, SEEK_SET) != 0)
+                goto out;
+        if (fread(image, 1, (size_t)(image_len - file_offset), f) != (size_t)(image_len - file_offset))
+                goto out;
+        fclose(f);
+        f = NULL;
+
+        fd = mkstemp(tmpname);
+        if (fd == -1)
+                goto out;
+        unlink(tmpname);
+
+        /* Dispak physical disks start data at logical zone 0 = physical 4. */
+        for (p = 0; p < ZONE_OFFSET; ++p)
+                overlay_write_zone(fd, NULL, 0);
+
+        npages = (image_len - file_offset) / OVERLAY_PAGE_NBYTES;
+        for (p = 0; p < npages; ++p) {
+                page = image + p * OVERLAY_PAGE_NBYTES;
+                overlay_write_zone(fd, page, 1);
+        }
+
+        lseek(fd, 0, SEEK_SET);
+
+        d = calloc(sizeof(disk_t), 1);
+        if (!d)
+                goto out;
+        d->d_magic = DESCR_MAGIC;
+        d->d_fileno = fd;
+        d->d_diskno = diskno;
+        d->d_str = Physical;
+        d->d_readi = disk_readi2;
+        d->d_writei = disk_writei2;
+        d->d_mode = DISK_READ_ONLY;
+        free(image);
+        return d;
+
+out:
+        if (f)
+                fclose(f);
+        if (fd != -1)
+                close(fd);
+        free(image);
+        if (d)
+                free(d);
+        return NULL;
+}

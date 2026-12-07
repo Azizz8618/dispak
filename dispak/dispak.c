@@ -90,6 +90,7 @@ ulong           icnt;
 
 static char     *pout_raw = NULL;
 static FILE	*input_fd;
+static char     *overlay_file = NULL;
 
 void            catchsig(int sig);
 ulong           run();
@@ -106,6 +107,7 @@ enum {
 	OPT_PUNCH_BINARY,
 	OPT_PUNCH_UNICODE,
 	OPT_PUNCH_OBJECT,
+	OPT_OVERLAY,
 	OPT_BOOTSTRAP,
 	OPT_TRACE_E64,
 	OPT_PATH,
@@ -139,6 +141,7 @@ static struct option longopts[] = {
 	{ "punch-binary",	0,	0,	OPT_PUNCH_BINARY },
 	{ "punch-unicode",	0,	0,	OPT_PUNCH_UNICODE },
 	{ "punch-object",	0,	0,	OPT_PUNCH_OBJECT },
+	{ "overlay",		1,	0,	OPT_OVERLAY	},
 	{ "bootstrap",		0,	0,	OPT_BOOTSTRAP	},
 	{ "path",		1,	0,	OPT_PATH	},
 	{ "input-encoding",	1,	0,	OPT_INPUT_ENCODING },
@@ -180,6 +183,7 @@ usage ()
 	fprintf (stderr, _("  -c file, --punch=file  punch to file\n"));
 	fprintf (stderr, _("  --punch-binary         punch in binary format (default dots and holes)\n"));
 	fprintf (stderr, _("  --punch-object         punch object modules: stdarray.out and cosy.out\n"));
+	fprintf (stderr, _("  --overlay=file         mount static overlay binary as disk 060\n"));
 	fprintf (stderr, _("  --input-encoding=code  set encoding for input files: utf8 koi8 cp1251 cp866\n"));
 	fprintf (stderr, _("  --bootstrap            used to generate contents of the system disk\n"));
 	fprintf (stderr, _("  --no-insn-check        all words but at addr 0 are treated as insns\n"));
@@ -222,6 +226,64 @@ static void
 diag(const char *s)
 {
 	utf8_puts (s, stderr);
+}
+
+/*
+ * Mount a static overlay binary as read-only disk 060.
+ */
+#define OVERLAY_DISK        060
+
+static void
+mount_overlay_disk(const char *filename)
+{
+	void *h;
+
+	if (disks[OVERLAY_DISK].diskh) {
+		fprintf (stderr, _("%s: disk %o is already in use\n"),
+			PACKAGE_NAME, OVERLAY_DISK);
+		exit (1);
+	}
+	h = disk_mount_overlay(OVERLAY_DISK, filename);
+	if (! h) {
+		fprintf (stderr, _("%s: cannot mount overlay binary %s\n"),
+			PACKAGE_NAME, filename);
+		exit (1);
+	}
+	disks[OVERLAY_DISK].diskh = h;
+	disks[OVERLAY_DISK].mode = DISK_READ_ONLY;
+	disks[OVERLAY_DISK].offset = 0;
+	disks[OVERLAY_DISK].diskno = 0;
+}
+
+/*
+ * Build a trivial task deck in a temporary file.  Returns its name.
+ */
+static char *
+make_trivial_task(void)
+{
+	char tmpname[] = "/tmp/dispak-overlay-task-XXXXXX";
+	int fd;
+	FILE *f;
+
+	fd = mkstemp(tmpname);
+	if (fd == -1) {
+		perror ("mkstemp");
+		exit (1);
+	}
+	f = fdopen(fd, "w");
+	if (! f) {
+		perror ("fdopen");
+		close (fd);
+		exit (1);
+	}
+	fprintf (f, "шифр 419999 зс5^\n");
+	fprintf (f, "ЕЕВ1А3\n");
+	fprintf (f, "*name OVERLAY\n");
+	fprintf (f, "*end file\n");
+	fprintf (f, "``````\n");
+	fprintf (f, "ЕКОНЕЦ\n");
+	fclose (f);
+	return strdup(tmpname);
 }
 
 int
@@ -306,6 +368,9 @@ main(int argc, char **argv)
 			punch_binary = 0;
 			punch_unicode = 0;
 			break;
+		case OPT_OVERLAY:	/* mount static overlay binary as disk 060 */
+			overlay_file = optarg;
+			break;
 		case OPT_BOOTSTRAP:	/* no supervisor, for bootstrapping 2009 */
 			bootstrap = 1;
 			break;
@@ -360,6 +425,20 @@ main(int argc, char **argv)
 	i = strtol(ifile, &endptr, 8);
 	if (*endptr == 0) {
 		/* Input buf number, use it. */
+	} else if (!overlay_file && overlay_probe(ifile, NULL)) {
+		/* Static overlay binary, not a task deck. */
+		overlay_file = ifile;
+		ifile = make_trivial_task();
+		/* fall through: trivial task reads no input of its own. */
+		input_fd = fopen(ifile, "r");
+		if (! input_fd) {
+			perror(ifile);
+			exit(1);
+		}
+		i = vsinput(cget, diag, 1);
+		if (i < 0)
+			exit(1);
+		fclose (input_fd);
 	} else {
 		/* Task passport file. */
 		input_fd = fopen(ifile, "r");
@@ -372,6 +451,9 @@ main(int argc, char **argv)
 			exit(1);
 		fclose (input_fd);
 	}
+
+	if (overlay_file)
+		mount_overlay_disk(overlay_file);
 	drumh = disk_open(0, DISK_READ_WRITE);
 	if (! drumh)
 		exit(1);

@@ -72,3 +72,18 @@ add_test(NAME punch-object
         ${CMAKE_SOURCE_DIR}/tests/punch-object/expect_stdarray.txt
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/punch-object
 )
+
+# Overlay loader: mounting a Dubna-format static overlay as disk 060.
+add_executable(overlay-mount-test
+    ${CMAKE_SOURCE_DIR}/tests/overlay-mount.c
+    ${CMAKE_SOURCE_DIR}/dispak/disk.c
+)
+target_include_directories(overlay-mount-test PRIVATE
+    ${CMAKE_SOURCE_DIR}/dispak
+    ${CMAKE_BINARY_DIR}/dispak
+)
+add_test(NAME overlay-mount
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/overlay-mount.py
+        $<TARGET_FILE:overlay-mount-test>
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests
+)
