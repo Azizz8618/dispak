@@ -153,7 +153,9 @@ e60(void)
 void
 ib_cleanup(void)
 {
+	if (! ibuf)
+		return;
 	fclose(ibuf);
-	if (!psp.keep)
+	if (!psp.keep && ibufname[0])
 		unlink(ibufname);
 }

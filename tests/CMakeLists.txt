@@ -56,6 +56,15 @@ add_test(NAME whatis-4001 COMMAND Python3::Interpreter ../run-test.py WORKING_DI
 add_test(NAME whetstone COMMAND Python3::Interpreter ../run-test.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/whetstone)
 add_test(NAME e64-repeat-symbol COMMAND Python3::Interpreter ../run-test.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/e64-repeat-symbol)
 
+add_executable(input-cleanup-test
+    ${CMAKE_SOURCE_DIR}/tests/input-cleanup.c
+)
+target_include_directories(input-cleanup-test PRIVATE
+    ${CMAKE_SOURCE_DIR}/dispak
+    ${CMAKE_BINARY_DIR}/dispak
+)
+add_test(NAME input-cleanup COMMAND input-cleanup-test)
+
 # Object puncher: byte-exact check against the Dubna etalon.
 add_executable(punch-object-test
     ${CMAKE_SOURCE_DIR}/tests/punch-object.c
