@@ -92,6 +92,7 @@ ulong           icnt;
 static char     *pout_raw = NULL;
 static FILE	*input_fd;
 static char     *overlay_file = NULL;
+static int		task_ibuf = 0;
 
 void            catchsig(int sig);
 ulong           run();
@@ -100,6 +101,7 @@ static int      sv_load(void);
 void            pout_dump(char *filename);
 void            stat_out(void);
 static void	drum_dump(int drum_no, char *filename);
+static char *make_trivial_task(void);
 
 enum {
 	OPT_CYRILLIC,
@@ -262,18 +264,32 @@ mount_overlay_disk(const char *filename, unsigned file_offset)
 
 /*
  * Boot a static overlay binary (Dubna batch emulator OS model).
- * Mounts the overlay as read-only disk 060 and starts the static loader
- * bootstrap at the overlay address.
+ * Mounts the overlay as read-only disk 060, loads the task input and
+ * starts the static loader bootstrap at the overlay address.
  */
 void
 boot_overlay(const char *filename, unsigned file_offset)
 {
+	char *taskfile;
+
 	if (disks[OVERLAY_DISK].diskh) {
 		fprintf (stderr, _("%s: disk %o is already in use\n"),
 			PACKAGE_NAME, OVERLAY_DISK);
 		exit (1);
 	}
 	mount_overlay_disk(filename, file_offset);
+
+	taskfile = make_trivial_task();
+	input_fd = fopen(taskfile, "r");
+	if (! input_fd) {
+		perror(taskfile);
+		exit (1);
+	}
+	task_ibuf = vsinput(cget, diag, 1);
+	if (task_ibuf < 0)
+		exit (1);
+	fclose(input_fd);
+
 	pc = OVERLAY_BOOT_ADDRESS;
 }
 
@@ -317,7 +333,6 @@ main(int argc, char **argv)
 	char 		*endptr;
 	int		decode_output = 0;
 	unsigned	overlay_offset = 0;
-	int		overlay_boot = 0;
 
 	/* Set locale and message catalogs. */
 	setlocale (LC_ALL, "");
@@ -456,21 +471,10 @@ main(int argc, char **argv)
 	i = strtol(ifile, &endptr, 8);
 	if (*endptr == 0) {
 		/* Input buf number, use it. */
+		task_ibuf = i;
 	} else if (!overlay_file && overlay_probe(ifile, &overlay_offset)) {
 		/* Static overlay binary, not a task deck. */
 		overlay_file = ifile;
-		overlay_boot = 1;
-		ifile = make_trivial_task();
-		/* fall through: trivial task reads no input of its own. */
-		input_fd = fopen(ifile, "r");
-		if (! input_fd) {
-			perror(ifile);
-			exit(1);
-		}
-		i = vsinput(cget, diag, 1);
-		if (i < 0)
-			exit(1);
-		fclose (input_fd);
 	} else {
 		/* Task passport file. */
 		input_fd = fopen(ifile, "r");
@@ -478,25 +482,22 @@ main(int argc, char **argv)
 			perror(ifile);
 			exit(1);
 		}
-		i = vsinput(cget, diag, 1);
-		if (i < 0)
+		task_ibuf = vsinput(cget, diag, 1);
+		if (task_ibuf < 0)
 			exit(1);
 		fclose (input_fd);
 	}
 
 	if (overlay_file) {
-		if (overlay_boot)
-			boot_overlay(overlay_file, overlay_offset);
-		else
-			mount_overlay_disk(overlay_file, overlay_offset);
+		boot_overlay(overlay_file, overlay_offset);
 	}
 	drumh = disk_open(0, DISK_READ_WRITE);
 	if (! drumh)
 		exit(1);
-	k = input(i);
+	k = input(task_ibuf);
 	if (k < 0) {
 		utf8_puts (_(" ОШ ВВД "), stderr);
-		fprintf(stderr, "%03o\n", i);
+		fprintf(stderr, "%03o\n", task_ibuf);
 		exit(1);
 	}
 	if (notty) {
