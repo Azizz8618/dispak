@@ -73,6 +73,7 @@
 #include "disk.h"
 #include "encoding.h"
 #include "gost10859.h"
+#include "plotter_bridge.h"
 
 static struct   {
 	int     dsk;
@@ -116,6 +117,7 @@ enum {
 	OPT_725,
 	OPT_COVERAGE,
 	OPT_DRUM_DUMP,
+	OPT_PLOTTER,
 };
 
 /* Table of options. */
@@ -149,6 +151,7 @@ static struct option longopts[] = {
 	{ "725",		0,	0,	OPT_725         },
 	{ "coverage",		0,	0,	OPT_COVERAGE    },
 	{ "drum-dump",		1,	0,	OPT_DRUM_DUMP   },
+	{ "plotter",		1,	0,	OPT_PLOTTER     },
 	{ 0,			0,	0,	0		},
 };
 
@@ -190,6 +193,7 @@ usage ()
 	fprintf (stderr, _("  --725                  emulate 7.25 MB disk geometry\n"));
 	fprintf (stderr, _("  --coverage             print PC coverage map at exit\n"));
 	fprintf (stderr, _("  --drum-dump=file       output drum 27 to file\n"));
+	fprintf (stderr, _("  --plotter=name         graph plotter: benson or rpg\n"));
 	fprintf (stderr, "\n");
 
 	exit (1);
@@ -394,6 +398,13 @@ main(int argc, char **argv)
 			break;
 		case OPT_DRUM_DUMP:
 			drum_dump_filename = optarg;
+			break;
+		case OPT_PLOTTER:	/* select graph plotter backend */
+			if (plotter_set(optarg) != 0) {
+				fprintf(stderr, _("%s: unknown plotter '%s' (expected benson or rpg)\n"),
+					PACKAGE_NAME, optarg);
+				exit(1);
+			}
 			break;
 		}
 	}

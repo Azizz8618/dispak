@@ -25,6 +25,16 @@ void dubna_plot_page(void);
 /* Save all pending output; keep_raw != 0 also writes the raw *.out file. */
 void dubna_plot_finish(int keep_raw);
 
+/* Select graph plotter: "benson", "rpg", or "none". Returns -1 for unknown. */
+int plotter_set(const char *name);
+int plotter_benson_mode(void);
+int plotter_rpg_mode(void);
+
+/* RPG GP1/GP4 command output: one 8-bit UK command per call. */
+void rpg_plot_put(unsigned char command);
+void rpg_plot_page(void);
+void rpg_plot_finish(void);
+
 #ifdef __cplusplus
 }
 #endif

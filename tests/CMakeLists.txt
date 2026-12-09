@@ -104,3 +104,18 @@ add_test(NAME overlay-convert
         $<TARGET_FILE:overlay-mount-test>
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests
 )
+
+# RPG GP1/GP4 УК byte stream renderer.
+add_executable(rpg-plotter-test
+    ${CMAKE_SOURCE_DIR}/tests/rpg-plotter.c
+    ${CMAKE_SOURCE_DIR}/dispak/plotter_bridge.cpp
+    ${CMAKE_SOURCE_DIR}/dispak/plotter.cpp
+)
+target_include_directories(rpg-plotter-test PRIVATE
+    ${CMAKE_SOURCE_DIR}/dispak
+    ${CMAKE_BINARY_DIR}/dispak
+)
+add_test(NAME rpg-plotter
+    COMMAND rpg-plotter-test
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+)

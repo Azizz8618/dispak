@@ -1,0 +1,82 @@
+# Graph plotters
+
+Select a backend on the dispak command line:
+
+```sh
+dispak --plotter=benson task.b6
+dispak --plotter=rpg task.b6
+```
+
+Unknown names are rejected. With no `--plotter`, the existing Calcomp/NITI
+backend and environment-based Benson selection remain unchanged.
+
+The `BESM6_DUDKA_PLOT` environment variable also accepts `benson` or `rpg`.
+An explicit `--plotter` selection takes precedence. `BESM6_DUDKA_TEST=1`
+allows supervisor extracodes in test decks; `BESM6_DUDKA_PLOT_KEEP` retains
+optional raw output for backends that support it.
+
+## Benson
+
+`--plotter=benson` selects the Benson-501 analogue renderer. It uses the
+existing NITI frame path, not a separate Benson decoder. Output is `benson.svg`
+and `benson.out`; `plot.dat` is written by the shared NITI frame writer.
+
+Corresponding extracodes in `dispak/extra.c` include:
+
+- `E50 1200` through `E50 1207`, octal `01200` through `01207`;
+- `E50 1210`, `E50 1211`, octal `01210`, `01211`;
+- `E50 1215`, `E50 1216`, `E50 1217`, octal `01215`, `01216`, `01217`;
+- current test hooks `E50 1213`, `E50 1214`, octal `01213`, `01214`;
+- printing `УВВ` devices `0155`, `0164`, `0165`, `04102`, and related
+  DUDKA/NITI service codes already accepted by `ext_plot()`.
+
+`E50 1211`, octal `01211`, takes a 64-word frame address. The frame layout for
+the Benson coordinate route is X, Y, pen, then zero padding; X and Y are in
+0.1 mm steps. The original `*CALL OVERLAY*` overlay path is unaffected.
+
+The Benson renderer is marked `[аналог NASA, БЕНСОН-501]` in project
+materials. It is not a proof of the original NITI wire protocol.
+
+## RPG
+
+`--plotter=rpg` renders the RPG GP1/GP4 `УК` byte stream. Input is accepted on
+`УВВ '170'`, octal `0170`. Output is `rpg.svg`; raw accepted commands are
+written to `rpg.out`.
+
+One byte per `УВВ 170`, output on GP1, is one RPG `УК` command:
+
+| Bit | BESM-6 bit number | Meaning |
+| --- | --- | --- |
+| `0x01` | 1 | step +X |
+| `0x02` | 2 | step -X |
+| `0x04` | 3 | step +Y |
+| `0x08` | 4 | step -Y |
+| `0x30` | 6-5 | pen number 1-3; `0` leaves pen unchanged |
+| `0x40` | 7 | pen up; `0` means pen down |
+| `0x80` | 8 | step/pen marker accepted by the hardware format |
+
+Final pen-up `0100`, octal `0x40`, flushes the last stroke. Steps are rendered
+as SVG line segments; pen number selects black, red, or blue. Each RPG step is
+0.125 mm on the physical plotter; this SVG backend renders one SVG unit per
+step, not a physical paper simulation.
+
+Related accepted RPG extracodes in `ext_plot()`:
+
+- `УВВ '170'`, octal `0170`: output `УК` byte;
+- `УВВ '171'`, octal `0171`: accepted RPG output/puncher path; no separate
+  renderer input is taken from it;
+- `УВВ '4102'`, octal `04102`: readiness check; currently returns E13 ready
+  in dispak's existing scaffolding, while original GP1 checks E12;
+- `УВВ '4170'`, octal `04170`: jam/recovery check path accepted; no additional
+  jam conditions are modeled;
+- `УВВ '4102'`, `УВВ '4170'`, `УВВ '170'`, `УВВ '171'`, and other listed
+  DUDKA/RPG service codes can appear in GP1; only `УВВ 170` currently feeds
+  rendering.
+
+This backend renders `УК`, the output produced by GP4. Full GP4 frame
+conversion from packed frames, pen correction, printer `ГРИФ`, wide RPG,
+multi-page output, and physical motor control are not implemented here.
+
+Sources studied: `re-niti-graph`, `simh/BESM6/doc/ГП.md`, `re-dispak/gp1.be`,
+`re-dispak/gp4.be`, `re-dispak/gp3.be`, and the Benson materials in
+`re-niti-graph/docs/BENSON-*`.

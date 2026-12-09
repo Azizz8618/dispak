@@ -225,15 +225,20 @@ niti_report(void)
                 "[аналог NASA, БЕНСОН-501]\n",
                 ben.x, ben.y, ben.pen_down ? "DOWN" : "UP", ben.steps);
         du_benson_close();
-        /* The proven renderer always writes calcomp.svg; in BENSON mode the
-         * user-visible stream is БЕНСОН-501 codes, so rename that SVG and keep
-         * the raw Calcomp file off disk.  [аналог NASA, БЕНСОН-501] */
-        dubna_plot_finish(du_benson_mode() ? 0 : du_plot_keep());
-        if (du_benson_mode()) {
-                if (rename("calcomp.svg", "benson.svg") != 0 && errno != ENOENT)
-                        fprintf(stderr, "DUDKA: cannot rename SVG "
-                                "[аналог NASA, БЕНСОН-501]\n");
-                remove("calcomp.out");
+        if (plotter_rpg_mode()) {
+                rpg_plot_finish();
+        } else {
+                /* The proven renderer always writes calcomp.svg; in BENSON mode
+                 * the user-visible stream is БЕНСОН-501 codes, so rename that
+                 * SVG and keep the raw Calcomp file off disk.
+                 * [аналог NASA, БЕНСОН-501] */
+                dubna_plot_finish(du_benson_mode() ? 0 : du_plot_keep());
+                if (du_benson_mode()) {
+                        if (rename("calcomp.svg", "benson.svg") != 0 && errno != ENOENT)
+                                fprintf(stderr, "DUDKA: cannot rename SVG "
+                                        "[аналог NASA, БЕНСОН-501]\n");
+                        remove("calcomp.out");
+                }
         }
         if (plotlog) {
                 fclose(plotlog);
@@ -402,16 +407,7 @@ du_plot_keep(void)
 static int
 du_benson_mode(void)
 {
-        static int v = -1;
-        const char *env;
-
-        if (v < 0) {
-                v = 0;
-                env = getenv("BESM6_DUDKA_PLOT");
-                if (env && !strcmp(env, "benson"))
-                        v = 1;
-        }
-        return v;
+        return plotter_benson_mode();
 }
 
 /* Coordinate frame decoder for the FOREX -> PDEV -> ЭК 01211 path.
@@ -1091,10 +1087,11 @@ ext_plot(void)
 {
         static const unsigned devices[] = {
                 7, 0155, 0166, 0164, 0165, 04023, 0147, 04102,
+                0170, 0171, 04170,
         };
         unsigned i;
 
-        if (!supmode && !dudka_test_mode())
+        if (!supmode && !dudka_test_mode() && !plotter_rpg_mode())
                 return E_PRIV;
         for (i = 0; i < sizeof devices / sizeof devices[0]; ++i) {
                 if (dudka_uvv_addr == devices[i]) {
@@ -1105,7 +1102,9 @@ ext_plot(void)
                                 dudka_uvv[dudka_uvv_writes] = devices[i];
                         ++dudka_uvv_writes;
                         fprintf(stderr, "DUDKA: UVV %o\n", devices[i]);
-                        if (devices[i] == 0164) {
+                        if (devices[i] == 0170 && plotter_rpg_mode()) {
+                                rpg_plot_put((unsigned char)(acc.r & 0377));
+                        } else if (devices[i] == 0164) {
                                 du_ring[du_ring_pos % 40] = byte;
                                 ++du_ring_pos;
                                 fprintf(stderr,
