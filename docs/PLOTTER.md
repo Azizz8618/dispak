@@ -40,8 +40,8 @@ materials. It is not a proof of the original NITI wire protocol.
 ## RPG
 
 `--plotter=rpg` renders the RPG GP1/GP4 `УК` byte stream. Input is accepted on
-`УВВ '170'`, octal `0170`. Output is `rpg.svg`; raw accepted commands are
-written to `rpg.out`.
+`УВВ '170'`, octal `0170`, and `УВВ '171'`, octal `0171`. Output is `rpg.svg`;
+raw accepted commands are written to `rpg.out`.
 
 One byte per `УВВ 170`, output on GP1, is one RPG `УК` command:
 
@@ -62,16 +62,16 @@ step, not a physical paper simulation.
 
 Related accepted RPG extracodes in `ext_plot()`:
 
-- `УВВ '170'`, octal `0170`: output `УК` byte;
-- `УВВ '171'`, octal `0171`: accepted RPG output/puncher path; no separate
-  renderer input is taken from it;
+- `УВВ '170'`, octal `0170`: output `УК` byte on GP1/PL0;
+- `УВВ '171'`, octal `0171`: output `УК` byte on GP1/PL1;
 - `УВВ '4102'`, octal `04102`: readiness check; currently returns E13 ready
   in dispak's existing scaffolding, while original GP1 checks E12;
-- `УВВ '4170'`, octal `04170`: jam/recovery check path accepted; no additional
+- `УВВ '4170'`, `УВВ '4171'`, `УВВ '4172'`, `УВВ '4173'`, octal
+  `04170` through `04173`: jam checks; return zero (no jam); no additional
   jam conditions are modeled;
 - `УВВ '4102'`, `УВВ '4170'`, `УВВ '170'`, `УВВ '171'`, and other listed
-  DUDKA/RPG service codes can appear in GP1; only `УВВ 170` currently feeds
-  rendering.
+  DUDKA/RPG service codes can appear in GP1; `УВВ 170`, `УВВ 171`, and
+  `УВВ 4102` follow the currently implemented paths above.
 
 This backend renders `УК`, the output produced by GP4. Full GP4 frame
 conversion from packed frames, pen correction, printer `ГРИФ`, wide RPG,

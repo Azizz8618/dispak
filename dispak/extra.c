@@ -1087,7 +1087,7 @@ ext_plot(void)
 {
         static const unsigned devices[] = {
                 7, 0155, 0166, 0164, 0165, 04023, 0147, 04102,
-                0170, 0171, 04170,
+                0170, 0171, 04170, 04171, 04172, 04173,
         };
         unsigned i;
 
@@ -1102,8 +1102,12 @@ ext_plot(void)
                                 dudka_uvv[dudka_uvv_writes] = devices[i];
                         ++dudka_uvv_writes;
                         fprintf(stderr, "DUDKA: UVV %o\n", devices[i]);
-                        if (devices[i] == 0170 && plotter_rpg_mode()) {
+                        if ((devices[i] == 0170 || devices[i] == 0171) && plotter_rpg_mode()) {
                                 rpg_plot_put((unsigned char)(acc.r & 0377));
+                        } else if (devices[i] == 04170 || devices[i] == 04171 ||
+                                   devices[i] == 04172 || devices[i] == 04173) {
+                                acc.l = 0;
+                                acc.r = 0; /* no jam in this RPG backend */
                         } else if (devices[i] == 0164) {
                                 du_ring[du_ring_pos % 40] = byte;
                                 ++du_ring_pos;
