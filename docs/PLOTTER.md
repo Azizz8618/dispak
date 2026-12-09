@@ -65,7 +65,8 @@ Related accepted RPG extracodes in `ext_plot()`:
 - `УВВ '170'`, octal `0170`: output `УК` byte on GP1/PL0;
 - `УВВ '171'`, octal `0171`: output `УК` byte on GP1/PL1;
 - `УВВ '4102'`, octal `04102`: readiness check; currently returns E13 ready
-  in dispak's existing scaffolding, while original GP1 checks E12;
+  in dispak's existing scaffolding; original GP1 checks E12, exact hardware
+  bit assignment remains unverified;
 - `УВВ '4170'`, `УВВ '4171'`, `УВВ '4172'`, `УВВ '4173'`, octal
   `04170` through `04173`: jam checks; return zero (no jam); no additional
   jam conditions are modeled;
