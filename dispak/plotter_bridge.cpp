@@ -206,7 +206,7 @@ rpg_plot_put(unsigned char command)
 
     rpg_raw.push_back(command);
 
-    pen = (int)((cmd >> 4) & 3);
+    pen = (int)((cmd >> 5) & 3);
     if (pen != 0) {
         if (rpg_drawing && rpg_pen != pen)
             rpg_flush_stroke();
