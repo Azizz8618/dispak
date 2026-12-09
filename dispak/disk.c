@@ -843,9 +843,8 @@ overlay_write_zone(int fd, const unsigned char *page, int with_data)
  * Mount a static overlay binary as read-only disk.  Returns NULL on error.
  */
 void *
-disk_mount_overlay(u_int diskno, const char *filename)
+disk_mount_overlay(u_int diskno, const char *filename, unsigned file_offset)
 {
-        unsigned file_offset = 0;
         FILE *f = NULL;
         unsigned char *image = NULL, *page;
         long image_len, npages, p;

@@ -236,9 +236,10 @@ diag(const char *s)
  * Mount a static overlay binary as read-only disk 060.
  */
 #define OVERLAY_DISK        060
+#define OVERLAY_BOOT_ADDRESS 054000	/* static loader bootstrap address */
 
 static void
-mount_overlay_disk(const char *filename)
+mount_overlay_disk(const char *filename, unsigned file_offset)
 {
 	void *h;
 
@@ -247,7 +248,7 @@ mount_overlay_disk(const char *filename)
 			PACKAGE_NAME, OVERLAY_DISK);
 		exit (1);
 	}
-	h = disk_mount_overlay(OVERLAY_DISK, filename);
+	h = disk_mount_overlay(OVERLAY_DISK, filename, file_offset);
 	if (! h) {
 		fprintf (stderr, _("%s: cannot mount overlay binary %s\n"),
 			PACKAGE_NAME, filename);
@@ -257,6 +258,23 @@ mount_overlay_disk(const char *filename)
 	disks[OVERLAY_DISK].mode = DISK_READ_ONLY;
 	disks[OVERLAY_DISK].offset = 0;
 	disks[OVERLAY_DISK].diskno = 0;
+}
+
+/*
+ * Boot a static overlay binary (Dubna batch emulator OS model).
+ * Mounts the overlay as read-only disk 060 and starts the static loader
+ * bootstrap at the overlay address.
+ */
+void
+boot_overlay(const char *filename, unsigned file_offset)
+{
+	if (disks[OVERLAY_DISK].diskh) {
+		fprintf (stderr, _("%s: disk %o is already in use\n"),
+			PACKAGE_NAME, OVERLAY_DISK);
+		exit (1);
+	}
+	mount_overlay_disk(filename, file_offset);
+	pc = OVERLAY_BOOT_ADDRESS;
 }
 
 /*
@@ -298,6 +316,8 @@ main(int argc, char **argv)
 	void            *nh;
 	char 		*endptr;
 	int		decode_output = 0;
+	unsigned	overlay_offset = 0;
+	int		overlay_boot = 0;
 
 	/* Set locale and message catalogs. */
 	setlocale (LC_ALL, "");
@@ -436,9 +456,10 @@ main(int argc, char **argv)
 	i = strtol(ifile, &endptr, 8);
 	if (*endptr == 0) {
 		/* Input buf number, use it. */
-	} else if (!overlay_file && overlay_probe(ifile, NULL)) {
+	} else if (!overlay_file && overlay_probe(ifile, &overlay_offset)) {
 		/* Static overlay binary, not a task deck. */
 		overlay_file = ifile;
+		overlay_boot = 1;
 		ifile = make_trivial_task();
 		/* fall through: trivial task reads no input of its own. */
 		input_fd = fopen(ifile, "r");
@@ -463,8 +484,12 @@ main(int argc, char **argv)
 		fclose (input_fd);
 	}
 
-	if (overlay_file)
-		mount_overlay_disk(overlay_file);
+	if (overlay_file) {
+		if (overlay_boot)
+			boot_overlay(overlay_file, overlay_offset);
+		else
+			mount_overlay_disk(overlay_file, overlay_offset);
+	}
 	drumh = disk_open(0, DISK_READ_WRITE);
 	if (! drumh)
 		exit(1);

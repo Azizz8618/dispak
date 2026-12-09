@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 int overlay_probe(const char *filename, unsigned *offset_ptr);
-void *disk_mount_overlay(unsigned diskno, const char *filename);
+void *disk_mount_overlay(unsigned diskno, const char *filename, unsigned file_offset);
 int disk_readi(void *ud, unsigned zone, char* buf, char* convol, char* check, unsigned mode);
 
 /* Used by disk.c; not needed for this test. */
@@ -26,7 +26,7 @@ main(int argc, char **argv)
         if (argc != 3)
                 return 2;
 
-        d = disk_mount_overlay(060, argv[1]);
+        d = disk_mount_overlay(060, argv[1], 0);
         if (!d)
                 return 1;
 
