@@ -1,0 +1,42 @@
+шифр 419999 зс5^
+DIS 41(2148)^
+лен 60(2348)^
+ееВ1а3
+*name C5CNTR
+*call yesmemory
+*perso:602300
+*perso:603050,cont
+*perso:603060,cont
+*perso:603070,cont
+*perso:603100,cont
+*perso:603110,cont
+*perso:603120,cont
+*perso:603130,cont
+*perso:603140,cont
+*perso:603150,cont
+*perso:603160,cont
+*perso:603170,cont
+*perso:603200,cont
+*perso:603210,cont
+*perso:603220,cont
+*perso:603230,cont
+*perso:603240,cont
+*TRANS:FOREX3*,,411550
+C     C5 - COUNTERS: /TRACE/ AFTER THREE PLOT CALLS
+      PROGRAM C5CNTR
+      COMMON /TRACE/ NEXC50, NEXC70, NEXC72, NEXC74, NPLOT
+      CALL PAGE()
+      CALL MOVE(10.0,10.0)
+      CALL PLOT()
+      CALL MOVE(20.0,10.0)
+      CALL PLOT()
+      CALL MOVE(20.0,20.0)
+      CALL PLOT()
+      CALL ENDPG()
+      PRINT 900, NEXC50, NEXC70, NEXC72, NEXC74, NPLOT
+  900 FORMAT(' NITI-C5 NEXC50-74 NPLOT',5I8)
+      END
+*execute
+*end file
+``````
+еконец

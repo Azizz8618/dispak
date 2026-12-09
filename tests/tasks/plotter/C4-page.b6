@@ -1,0 +1,42 @@
+шифр 419999 зс5^
+DIS 41(2148)^
+лен 60(2348)^
+ееВ1а3
+*name C4PAGE
+*call yesmemory
+*perso:602300
+*perso:603050,cont
+*perso:603060,cont
+*perso:603070,cont
+*perso:603100,cont
+*perso:603110,cont
+*perso:603120,cont
+*perso:603130,cont
+*perso:603140,cont
+*perso:603150,cont
+*perso:603160,cont
+*perso:603170,cont
+*perso:603200,cont
+*perso:603210,cont
+*perso:603220,cont
+*perso:603230,cont
+*perso:603240,cont
+*TRANS:FOREX3*,,411550
+C     C4 - PAGE: TWO PAGES WITH PAGE / ENDPG BOUNDARIES
+      PROGRAM C4PAGE
+      COMMON /TRACE/ NEXC50, NEXC70, NEXC72, NEXC74, NPLOT
+      CALL PAGE()
+      CALL MOVE(10.0,10.0)
+      CALL PLOT()
+      CALL ENDPG()
+      CALL PAGE()
+      CALL MOVE(50.0,50.0)
+      CALL PLOT()
+      CALL ENDPG()
+      PRINT 900, NPLOT
+  900 FORMAT(' NITI-C4 NPLOT=',I6)
+      END
+*execute
+*end file
+``````
+еконец

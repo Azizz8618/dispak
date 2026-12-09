@@ -1,0 +1,40 @@
+шифр 419999 зс5^
+DIS 41(2148)^
+лен 60(2348)^
+ееВ1а3
+*name C1LINE
+*call yesmemory
+*perso:602300
+*perso:603050,cont
+*perso:603060,cont
+*perso:603070,cont
+*perso:603100,cont
+*perso:603110,cont
+*perso:603120,cont
+*perso:603130,cont
+*perso:603140,cont
+*perso:603150,cont
+*perso:603160,cont
+*perso:603170,cont
+*perso:603200,cont
+*perso:603210,cont
+*perso:603220,cont
+*perso:603230,cont
+*perso:603240,cont
+*TRANS:FOREX3*,,411550
+C     C1 - STRAIGHT LINE: MOVE / PLOT BETWEEN TWO ENDPOINTS
+      PROGRAM C1LINE
+      COMMON /TRACE/ NEXC50, NEXC70, NEXC72, NEXC74, NPLOT
+      CALL PAGE()
+      CALL MOVE(20.0,20.0)
+      CALL PLOT()
+      CALL MOVE(20.0,140.0)
+      CALL PLOT()
+      CALL ENDPG()
+      PRINT 900, NPLOT
+  900 FORMAT(' NITI-C1 NPLOT=',I6)
+      END
+*execute
+*end file
+``````
+еконец
