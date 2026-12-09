@@ -85,12 +85,13 @@ Related accepted RPG extracodes in `ext_plot()`:
 
 - `УВВ '170'`, octal `0170`: output `УК` byte on GP1/PL0;
 - `УВВ '171'`, octal `0171`: output `УК` byte on GP1/PL1;
-- `УВВ '4102'`, octal `04102`: readiness check; currently returns E13 ready
-  in dispak's existing scaffolding; original GP1 checks E12, exact hardware
-  bit assignment remains unverified;
+- `УВВ '4102'`, octal `04102`: readiness check. In RPG/GP1 mode returns the
+  GP1 bit E12 (`gp1.be`: `УВВ '4102' ... И Е12(М4)`); in Benson mode returns
+  E13 (`benson.be`: `увв '4102' ... И Е13`). Exact hardware bit assignment
+  remains unverified;
 - `УВВ '4170'`, `УВВ '4171'`, `УВВ '4172'`, `УВВ '4173'`, octal
-  `04170` through `04173`: jam checks; return zero (no jam); no jam
-  conditions are modeled;
+  `04170` through `04173`: jam checks; return `rpg_jam()` (currently zero,
+  no jam); no jam conditions are modeled;
 - `УВВ '4102'`, `УВВ '4170'`, `УВВ '170'`, `УВВ '171'`, and other listed
   DUDKA/RPG service codes can appear in GP1; `УВВ 170`, `УВВ 171`, and
   `УВВ 4102` follow the currently implemented paths above.
@@ -100,5 +101,28 @@ output, physical paper motion, physical motor control, and paper-jam recovery
 are not implemented here.
 
 Sources studied: `re-niti-graph`, `simh/BESM6/doc/ГП.md`, `re-dispak/gp1.be`,
-`re-dispak/gp4.be`, `re-dispak/gp3.be`, and the Benson materials in
-`re-niti-graph/docs/BENSON-*`.
+`re-dispak/gp4.be`, `re-dispak/gp3.be`, `re-dispak/dudka.be`, `re-dispak/benson.be`,
+`re-dispak/trubka.be`, `re-dispak/gens.be`, `re-dispak/disp70.be`, and the Benson
+materials in `re-niti-graph/docs/BENSON-*`.
+
+### GP1 replaces DUDKA tracing (OS Диспак configuration)
+
+In real ОС Диспак-117/А the nonresident ГП1/ГП4 pair is not loaded; instead
+the Benson/DUDKA chain handles graphics (`ТРУБКА → ДУДКА → БЕНСОН`). In another
+OS Диспак configuration, ГП1 can be loaded as the nonresident instead of DUDKA:
+
+- `trubka.be` compiles with global `∧RPG`. When set, the КУС for the graphics
+  exchange zone is the zone `730` КУС (`4073001400000`, ГП1/ГП4 on лист `30₈`)
+  instead of the default zone `564`.
+- `dudka.be` entry `RPGO` checks ГЕНС cells `72015` (ТРАКТЫ bits Е3/Е34/Е36 =
+  РПГ/РПГБ/РПГ БЭСМ) and `72011` (ЯРАСПП younger bit = РПГБ). When РПГ is set,
+  `РПГЗАГ` reads zone `730` into лист `30₈` via ФИЗОБМ — i.e. ГП1/ГП4 replace
+  the Benson/DUDKA graphics path.
+- `gens.be` reads nonresident modules from the load disk. When ТРАКТЫ bit Е36
+  (графопостроитель) is set, it writes the РПГ flag and reads ГП1/ГП4 from zone
+  `730` into лист `30₈`.
+
+The dispak `--plotter=rpg` backend therefore implements the РПГ/GP1/GP4 path
+(УК byte stream via `УВВ 0170/0171`, readiness via `УВВ 04102` E12, jam checks
+via `УВВ 04170–04173`), while the Benson backend implements the DUDKA path
+(`E50 1200–01217`, РЕГ '34'/'240', `УВВ 04102` E13).

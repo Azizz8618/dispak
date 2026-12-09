@@ -126,8 +126,11 @@ static unsigned du_mask_loads;          /* formerly du_init: 9-word mask tag */
 #define DU_PROXY_EVENT        (1u << 17)
 #define DU_KUS_GP27           (1ULL << 21) /* е27гп: 27-й разряд КУС считается
                                             * слева, как E28 = 1<<20 above */
-#define DU_UVV_READY_E13      (1u << 12)   /* simh PI2_START, not confirmed
+#define DU_UVV_READY_E13      (1u << 12)   /* Benson readiness bit (benson.be:
+                                            * `увв '4102' ... И Е13`), not confirmed
                                             * against a dispak hardware spec */
+#define DU_UVV_READY_E12      (1u << 11)   /* GP1 readiness bit (gp1.be:
+                                            * `УВВ '4102' ... И Е12(М4)`) */
 
 static unsigned du_grp18;               /* TV67/TV67A bit 18, set via ЭК 01215 */
 static unsigned du_shg;                 /* guest ШГ E37 marker              */
@@ -1120,12 +1123,20 @@ ext_plot(void)
                                         "DUDKA: UVV 165 byte=%02o inv=%02o "
                                         "(нтж П377)\n", byte, byte ^ 077);
                         } else if (devices[i] == 04102) {
-                                acc.r |= DU_UVV_READY_E13;
-                                fprintf(stderr,
-                                        "DUDKA: UVV 4102 ready E13 "
-                                        "acc=%06o (simh PI2_START, "
-                                        "dispak representation NOT verified)\n",
-                                        acc.r);
+                                if (plotter_rpg_mode()) {
+                                        /* GP1 readiness bit: gp1.be checks E12. */
+                                        acc.r |= DU_UVV_READY_E12;
+                                        fprintf(stderr,
+                                                "DUDKA: UVV 4102 ready E12 "
+                                                "(RPG/GP1 path) acc=%06o\n",
+                                                acc.r);
+                                } else {
+                                        acc.r |= DU_UVV_READY_E13;
+                                        fprintf(stderr,
+                                                "DUDKA: UVV 4102 ready E13 "
+                                                "(Benson path) acc=%06o\n",
+                                                acc.r);
+                                }
                         }
                         return E_SUCCESS;
                 }
