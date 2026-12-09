@@ -1107,7 +1107,7 @@ ext_plot(void)
                         } else if (devices[i] == 04170 || devices[i] == 04171 ||
                                    devices[i] == 04172 || devices[i] == 04173) {
                                 acc.l = 0;
-                                acc.r = 0; /* no jam in this RPG backend */
+                                acc.r = rpg_jam(); /* pen jam on any RPG check */
                         } else if (devices[i] == 0164) {
                                 du_ring[du_ring_pos % 40] = byte;
                                 ++du_ring_pos;

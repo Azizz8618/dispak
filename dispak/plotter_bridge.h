@@ -34,6 +34,7 @@ int plotter_rpg_mode(void);
 void rpg_plot_put(unsigned char command);
 void rpg_plot_page(void);
 void rpg_plot_finish(void);
+int rpg_jam(void);
 
 #ifdef __cplusplus
 }

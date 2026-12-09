@@ -43,7 +43,10 @@ materials. It is not a proof of the original NITI wire protocol.
 `УВВ '170'`, octal `0170`, and `УВВ '171'`, octal `0171`. Output is `rpg.svg`;
 raw accepted commands are written to `rpg.out`.
 
-One byte per `УВВ 170`, output on GP1, is one RPG `УК` command:
+### PL step bytes
+
+One byte per `УВВ 170`, output on GP1, is one RPG `УК` command. The same PL
+step-byte layout is accepted on `УВВ 171`, output on GP1/PL1:
 
 | Bit | BESM-6 bit number | Meaning |
 | --- | --- | --- |
@@ -55,10 +58,28 @@ One byte per `УВВ 170`, output on GP1, is one RPG `УК` command:
 | `0x40` | 7 | pen up; `0` means pen down |
 | `0x80` | 8 | step/pen marker accepted by the hardware format |
 
-Final pen-up `0100`, octal `0x40`, flushes the last stroke. Steps are rendered
-as SVG line segments; pen number selects black, red, or blue. Each RPG step is
-0.125 mm on the physical plotter; this SVG backend renders one SVG unit per
-step, not a physical paper simulation.
+Final pen-up `0100`, octal, hex `0x40`, flushes the last stroke. Steps are
+rendered as SVG line segments; pen number selects black, red, or blue. Each
+RPG step is 0.125 mm on the physical plotter; this SVG backend renders one
+SVG unit per step, not a physical paper simulation.
+
+### Packed GP4 frames
+
+Packed GP4 `УК` frames are converted into shared rendering output. Frame byte
+classes use `vvvvv` as payload:
+
+- `001vvvvv`, class `1`: low five bits of absolute `DX`;
+- `101vvvvv`, class `5`: high bits of absolute `DX`;
+- `010vvvvv`, class `2`: low five bits of absolute `DY`, starting a frame and
+  clearing accumulated X/Y high parts; frames send `DY` before `DX`;
+- `110vvvvv`, class `6`: high bits of absolute `DY`;
+- `011vvvvv`, class `3`: `v5` sign of `DY`, `v4` sign of `DX`, `v3`
+  reserved, `v2v1` pen number 1-3, or pen number `0` for pen up; this
+  frame byte supplies the accumulated `DX`/`DY` movement and pen state.
+
+Classes `0`, `4`, and `7` carry no packed-frame information. `v3`
+is not used; six-colour output is not implemented. Signed movement is recovered from
+the accumulated magnitudes and `v4`/`v5`; pen number remains black/red/blue.
 
 Related accepted RPG extracodes in `ext_plot()`:
 
@@ -68,15 +89,15 @@ Related accepted RPG extracodes in `ext_plot()`:
   in dispak's existing scaffolding; original GP1 checks E12, exact hardware
   bit assignment remains unverified;
 - `УВВ '4170'`, `УВВ '4171'`, `УВВ '4172'`, `УВВ '4173'`, octal
-  `04170` through `04173`: jam checks; return zero (no jam); no additional
-  jam conditions are modeled;
+  `04170` through `04173`: jam checks; return zero (no jam); no jam
+  conditions are modeled;
 - `УВВ '4102'`, `УВВ '4170'`, `УВВ '170'`, `УВВ '171'`, and other listed
   DUDKA/RPG service codes can appear in GP1; `УВВ 170`, `УВВ 171`, and
   `УВВ 4102` follow the currently implemented paths above.
 
-This backend renders `УК`, the output produced by GP4. Full GP4 frame
-conversion from packed frames, pen correction, printer `ГРИФ`, wide RPG,
-multi-page output, and physical motor control are not implemented here.
+Pen correction, printer `ГРИФ`, wide RPG, six-colour output, multi-page
+output, physical paper motion, physical motor control, and paper-jam recovery
+are not implemented here.
 
 Sources studied: `re-niti-graph`, `simh/BESM6/doc/ГП.md`, `re-dispak/gp1.be`,
 `re-dispak/gp4.be`, `re-dispak/gp3.be`, and the Benson materials in

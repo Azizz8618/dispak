@@ -76,6 +76,11 @@ int rpg_pen = 1;
 int rpg_drawing_pen = 1;
 bool rpg_pen_down = false;
 bool rpg_drawing = false;
+bool rpg_frame_mode = false;
+unsigned rpg_dx_lo = 0;
+unsigned rpg_dx_hi = 0;
+unsigned rpg_dy_lo = 0;
+unsigned rpg_dy_hi = 0;
 double rpg_x = 0.0;
 double rpg_y = 0.0;
 
@@ -195,40 +200,10 @@ plotter_rpg_mode(void)
     return env != 0 && std::strcmp(env, "rpg") == 0;
 }
 
-extern "C" void
-rpg_plot_put(unsigned char command)
+void
+rpg_move(int dx, int dy)
 {
-    unsigned int cmd = command;
-    int moving;
-    int dx = 0;
-    int dy = 0;
-    int pen;
-
-    rpg_raw.push_back(command);
-
-    pen = (int)((cmd >> 5) & 3);
-    if (pen != 0) {
-        if (rpg_drawing && rpg_pen != pen)
-            rpg_flush_stroke();
-        rpg_pen = pen;
-    }
-
-    if (cmd & 0x01)
-        dx += 1;
-    if (cmd & 0x02)
-        dx -= 1;
-    if (cmd & 0x04)
-        dy += 1;
-    if (cmd & 0x08)
-        dy -= 1;
-    moving = (dx != 0 || dy != 0);
-
-    if (cmd & 0x40) {
-        rpg_pen_down = false;
-        rpg_flush_stroke();
-    } else {
-        rpg_pen_down = true;
-    }
+    int moving = (dx != 0 || dy != 0);
 
     if (rpg_pen_down && moving) {
         if (!rpg_drawing) {
@@ -252,10 +227,119 @@ rpg_plot_put(unsigned char command)
     }
 }
 
+void
+rpg_step_byte(unsigned char command)
+{
+    unsigned int cmd = command;
+    int dx = 0;
+    int dy = 0;
+    int pen;
+
+    pen = (int)((cmd >> 5) & 3);
+    if (pen != 0)
+        rpg_pen = pen;
+
+    if (cmd & 0x01)
+        dx += 1;
+    if (cmd & 0x02)
+        dx -= 1;
+    if (cmd & 0x04)
+        dy += 1;
+    if (cmd & 0x08)
+        dy -= 1;
+
+    if (cmd & 0x40) {
+        rpg_pen_down = false;
+        rpg_flush_stroke();
+    } else {
+        rpg_pen_down = true;
+    }
+
+    rpg_move(dx, dy);
+}
+
+/* Packed GP4 frames: 011 v5=-DY v4=-DX v2v1=pen; 00 lifts
+ * the pen; |DX|/|DY| accumulate in classes 1/5 and 2/6. */
+void
+rpg_frame_pen(unsigned int v)
+{
+    int dx;
+    int dy;
+    unsigned int pen = v & 3;
+
+    dx = (int)(rpg_dx_lo | (rpg_dx_hi << 5));
+    dy = (int)(rpg_dy_lo | (rpg_dy_hi << 5));
+    if (v & 0x08)
+        dx = -dx;
+    if (v & 0x10)
+        dy = -dy;
+
+    if (pen == 0) {
+        rpg_pen_down = false;
+        rpg_flush_stroke();
+    } else {
+        rpg_pen_down = true;
+        rpg_pen = (int)pen;
+    }
+
+    rpg_move(dx, dy);
+    rpg_dx_lo = rpg_dx_hi = rpg_dy_lo = rpg_dy_hi = 0;
+}
+
+extern "C" void
+rpg_plot_put(unsigned char command)
+{
+    unsigned int cmd = command;
+    unsigned int cls = cmd >> 5;
+    unsigned int v = cmd & 0x1f;
+
+    rpg_raw.push_back(command);
+
+    /* Simh BESM-6 RPG GP4 decoder: classes 1/2 or a pen byte
+     * select packed-frame mode; classes 5/6 carry high parts. */
+    if (cls == 1 || cls == 2 || cls == 3)
+        rpg_frame_mode = true;
+
+    if (cls == 3) {
+        rpg_frame_pen(v);
+        return;
+    }
+
+    if (rpg_frame_mode) {
+        switch (cls) {
+        case 1:
+            rpg_dx_lo = v;
+            break;
+        case 5:
+            rpg_dx_hi = v;
+            break;
+        case 2:
+            rpg_dy_lo = v;
+            rpg_dx_lo = rpg_dx_hi = 0;
+            rpg_dy_hi = 0;
+            break;
+        case 6:
+            rpg_dy_hi = v;
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+
+    rpg_step_byte(command);
+}
+
 extern "C" void
 rpg_plot_page(void)
 {
     rpg_flush_stroke();
+}
+
+extern "C" int
+rpg_jam(void)
+{
+    return 0; /* no paper-jam conditions are modeled */
 }
 
 extern "C" void
@@ -271,4 +355,6 @@ rpg_plot_finish(void)
     rpg_y = 0.0;
     rpg_pen = 1;
     rpg_drawing_pen = 1;
+    rpg_frame_mode = false;
+    rpg_dx_lo = rpg_dx_hi = rpg_dy_lo = rpg_dy_hi = 0;
 }
